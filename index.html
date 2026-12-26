@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Miriamposting</title>
+<link rel="shortcut icon" href="./img/favicon.svg" type="image/x-icon">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap">
+<link rel="stylesheet" href="./style/styles.css">
+</head>
+<body>
+<main>
+  <!-- <p class="nivel">★ NIVEL DESBLOQUEADO ★</p> -->
+  <h1 id="dias">DÍA 0</h1>
+  <p class="inicio">Partida iniciada: 31/05/2026</p>
+
+  <div class="barra"><div id="barraAnio"></div></div>
+  <p class="aniversario menta" id="aniversario"></p>
+
+  <div class="fila">
+    <div class="dato" id="meses"></div>
+    <div class="dato" id="semanas"></div>
+    <div class="dato" id="horas"></div>
+  </div>
+
+  <section>
+    <h2>COMPARADOR DE RACHAS</h2>
+    <div class="fila">
+      <div class="tarjeta menta" id="rebasada">
+        <div>✔ REBASADA</div>
+        <div class="cifra"></div>
+        <div class="nombre texto"></div>
+        <div class="detalle"></div>
+      </div>
+      <div class="tarjeta amarillo" id="objetivo">
+        <div>► NUEVO OBJETIVO</div>
+        <div class="cifra"></div>
+        <div class="nombre"></div>
+        <div class="barra"><div></div></div>
+        <div class="detalle"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="./js/records.js"></script>
+<script>
+  const INICIO = new Date(2026, 4, 31); // los meses empiezan en 0: 4 = mayo
+  const UN_DIA = 86400000;
+
+  // Días de calendario, sin errores por cambios de horario
+  const aUTC = f => Date.UTC(f.getFullYear(), f.getMonth(), f.getDate());
+  const diasEntre = (a, b) => Math.round((aUTC(b) - aUTC(a)) / UN_DIA);
+  const plural = (n, uno, varios) => `${n.toLocaleString("es-MX")} ${n === 1 ? uno : varios}`;
+  const poner = (id, texto) => document.getElementById(id).textContent = texto;
+
+  // Suma meses a INICIO sin saltarse los meses cortos
+  function sumarMeses(n) {
+    const ultimo = new Date(INICIO.getFullYear(), INICIO.getMonth() + n + 1, 0).getDate();
+    return new Date(INICIO.getFullYear(), INICIO.getMonth() + n, Math.min(INICIO.getDate(), ultimo));
+  }
+
+  function actualizar() {
+    const hoy = new Date();
+    const dias = Math.max(0, diasEntre(INICIO, hoy));
+
+    poner("dias", `DÍA ${dias}`);
+
+    // Aniversario
+    let anios = 1;
+    while (diasEntre(INICIO, sumarMeses(12 * anios)) <= dias) anios++;
+    const meta = diasEntre(INICIO, sumarMeses(12 * anios));
+    const previa = diasEntre(INICIO, sumarMeses(12 * (anios - 1)));
+    document.getElementById("barraAnio").style.width = `${(dias - previa) / (meta - previa) * 100}%`;
+    poner("aniversario", `${dias} de ${meta} para el aniversario ${anios} · faltan ${meta - dias}`);
+
+    // Meses, semanas y horas
+    let meses = 0;
+    while (diasEntre(INICIO, sumarMeses(meses + 1)) <= dias) meses++;
+    const resto = dias - diasEntre(INICIO, sumarMeses(meses));
+    poner("meses", `${plural(meses, "mes", "meses")} y ${plural(resto, "día", "días")}`);
+    poner("semanas", `${plural(Math.floor(dias / 7), "semana", "semanas")} y ${plural(dias % 7, "día", "días")}`);
+    poner("horas", plural(dias * 24, "hora", "horas"));
+
+    // Récords
+    const orden = [...records].sort((a, b) => a.valor - b.valor);
+    const pasada = orden.filter(r => r.valor < dias).pop();
+    const siguiente = orden.find(r => r.valor >= dias);
+
+    const llenar = (id, r, detalle) => {
+      const t = document.getElementById(id);
+      t.querySelector(".cifra").textContent = r ? r.valor : "—";
+      t.querySelector(".nombre").textContent = r ? r.nombre : "";
+      t.querySelector(".detalle").textContent = detalle;
+    };
+
+    llenar("rebasada", pasada,
+      pasada ? `Tu racha: ${dias} · ventaja de ${plural(dias - pasada.valor, "día", "días")}` : "Aún no rebasas ninguna");
+
+    let detalle = "¡Rebasaste todos! Agrega un récord nuevo";
+    if (siguiente) {
+      const faltan = siguiente.valor + 1 - dias; // superar = un día más que la cifra
+      const fecha = new Date(INICIO);
+      fecha.setDate(fecha.getDate() + siguiente.valor + 1);
+      const cuando = fecha.toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" });
+      detalle = `Faltan ${plural(faltan, "día", "días")} para superarlo (${cuando})`;
+    }
+    llenar("objetivo", siguiente, detalle);
+    document.querySelector("#objetivo .barra div").style.width =
+      siguiente ? `${dias / siguiente.valor * 100}%` : "100%";
+  }
+
+  actualizar();
+  setInterval(actualizar, 60000); // cambia solo al pasar la medianoche
+</script>
+</body>
+</html>
